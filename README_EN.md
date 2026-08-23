@@ -39,7 +39,7 @@ Or add to your project file:
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="Maomi.ToMarkdown" Version="1.0.0" />
+  <PackageReference Include="Maomi.ToMarkdown" Version="1.0.0-alpha.1" />
 </ItemGroup>
 ```
 

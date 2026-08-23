@@ -1,14 +1,39 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net9.0</TargetFramework>
+    <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>12.0</LangVersion>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IsPackable>true</IsPackable>
-    <Description>Self-maintained file text extraction (e.g. PDF, Word, Excel, PowerPoint, HTML, Markdown).</Description>
+
+    <!-- NuGet package metadata -->
+    <PackageId>Maomi.ToMarkdown</PackageId>
+    <Version>1.0.0-alpha.1</Version>
+    <Authors>whuanle</Authors>
+    <Owners>whuanle</Owners>
+    <Description>Self-maintained .NET library that converts common files (PDF, Word, Excel, PowerPoint, HTML, Markdown, plain text, JSON) into structured Markdown.</Description>
+    <PackageTags>markdown;pdf;docx;xlsx;pptx;html;converter;extraction;text;dotnet</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageIcon>package.png</PackageIcon>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
+    <RepositoryType>git</RepositoryType>
+    <RepositoryUrl>https://github.com/whuanle/maomi.tomarkdown</RepositoryUrl>
+    <RepositoryBranch>main</RepositoryBranch>
+    <PackageProjectUrl>https://github.com/whuanle/maomi.tomarkdown</PackageProjectUrl>
+    <PackageReleaseNotes>Initial release. Converts PDF, Word (.docx), Excel (.xlsx), PowerPoint (.pptx), HTML, Markdown, plain text and JSON to Markdown.</PackageReleaseNotes>
+
+    <!-- Symbol (source) package -->
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+    <None Include="package.png" Pack="true" PackagePath="\" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="PdfPig" />
