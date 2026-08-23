@@ -29,13 +29,25 @@ Unlike typical plain text extractors that dump every character, Maomi.ToMarkdown
 
 ## Installation
 
-The package is not yet published to NuGet. Clone the source and reference it locally:
+Install from NuGet:
+
+```bash
+dotnet add package Maomi.ToMarkdown
+```
+
+Or add to your project file:
+
+```xml
+<ItemGroup>
+  <PackageReference Include="Maomi.ToMarkdown" Version="1.0.0" />
+</ItemGroup>
+```
+
+To work with the source locally, clone and reference the project:
 
 ```bash
 git clone https://github.com/whuanle/maomi.tomarkdown.git
 ```
-
-Add a project reference:
 
 ```xml
 <ItemGroup>

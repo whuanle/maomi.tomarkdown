@@ -29,13 +29,25 @@
 
 ## 安装
 
-项目尚未发布到 NuGet，可克隆源码后本地引用：
+通过 NuGet 安装：
+
+```bash
+dotnet add package Maomi.ToMarkdown
+```
+
+或在项目文件中添加：
+
+```xml
+<ItemGroup>
+  <PackageReference Include="Maomi.ToMarkdown" Version="1.0.0" />
+</ItemGroup>
+```
+
+如需本地调试源码，可克隆后直接引用项目：
 
 ```bash
 git clone https://github.com/whuanle/maomi.tomarkdown.git
 ```
-
-添加项目引用：
 
 ```xml
 <ItemGroup>
