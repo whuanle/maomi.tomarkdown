@@ -10,7 +10,7 @@
 
     <!-- NuGet package metadata -->
     <PackageId>Maomi.ToMarkdown</PackageId>
-    <Version>1.0.0-alpha.1</Version>
+    <Version>1.0.0-alpha.2</Version>
     <Authors>whuanle</Authors>
     <Owners>whuanle</Owners>
     <Description>Self-maintained .NET library that converts common files (PDF, Word, Excel, PowerPoint, HTML, Markdown, plain text, JSON) into structured Markdown.</Description>

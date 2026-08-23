@@ -1,6 +1,8 @@
 <Solution>
-  <Folder Name="/src/">
+    <Folder Name="/src/">
+    <Project Path="src/Maomi.ToMarkdown.Agent/Maomi.ToMarkdown.Agent.csproj" Id="dadf90f7-66a4-4756-8118-240434ff362b" />
     <Project Path="src/Maomi.ToMarkdown/Maomi.ToMarkdown.csproj" />
+    <Project Path="src/Maomi.ToMarkdown.Token/Maomi.ToMarkdown.Token.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Maomi.ToMarkdown.Tests/Maomi.ToMarkdown.Tests.csproj" />
