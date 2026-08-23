@@ -1,0 +1,50 @@
+# Build results
+[Bb]in/
+[Oo]bj/
+[Oo]ut/
+[Ll]og/
+[Ll]ogs/
+
+# Visual Studio / Rider
+.vs/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.idea/
+*.DotSettings.user
+
+# Test / coverage
+TestResults/
+*.coverage
+*.coveragexml
+*.trx
+coverage/
+
+# NuGet
+*.nupkg
+*.snupkg
+packages/
+!packages/**/*.dll
+.nuget/
+
+# MSBuild
+msbuild.log
+*.binlog
+
+# OS files
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+
+# Misc
+*.log
+*.tmp
+*.swp
+
+# Local env
+.env
+.env.*
