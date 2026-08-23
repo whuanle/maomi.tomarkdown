@@ -40,7 +40,7 @@ dotnet add package Maomi.ToMarkdown
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="Maomi.ToMarkdown" Version="1.0.0-alpha.1" />
+  <PackageReference Include="Maomi.ToMarkdown" Version="1.0.0-alpha.2" />
 </ItemGroup>
 ```
 
