@@ -7,4 +7,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/Maomi.ToMarkdown.Tests/Maomi.ToMarkdown.Tests.csproj" />
   </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/Maomi.ToMarkdown.Agent.Sample/Maomi.ToMarkdown.Agent.Sample.csproj" Id="67ff2c4b-6b0f-4581-a481-013f743ceef1" />
+  </Folder>
 </Solution>
