@@ -7,7 +7,9 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using ClosedXML.Excel;
+using DocumentFormat.OpenXml.Packaging;
 using Maomi.ToMarkdown.TextExtract;
+using W = DocumentFormat.OpenXml.Wordprocessing;
 
 namespace Maomi.ToMarkdown.Tests;
 
@@ -54,6 +56,34 @@ public sealed class TextExtensionsTests
     public void NormalizeNewlines_Trims_WhenRequested()
     {
         Assert.Equal("a\nb", " \n a\nb \n".NormalizeNewlines(true));
+    }
+
+    [Fact]
+    public void NormalizeNewlines_PreservesOtherSeparators()
+    {
+        Assert.Equal("a\u2028b\u0085c\n\nd", "a\u2028b\u0085c\r\r\nd".NormalizeNewlines());
+        Assert.Empty(" \r\n\t ".NormalizeNewlines(true));
+    }
+}
+
+public sealed class DocxToMarkdownConverterTests
+{
+    [Fact]
+    public void ConvertToMarkdown_EscapesTextAndPreservesSpacingAroundEmphasisAndCode()
+    {
+        using var stream = new MemoryStream();
+        using (var doc = WordprocessingDocument.Create(stream, DocumentFormat.OpenXml.WordprocessingDocumentType.Document))
+        {
+            var main = doc.AddMainDocumentPart();
+            main.Document = new W.Document(new W.Body(new W.Paragraph(
+                new W.Run(new W.Text(@"前缀\`")),
+                new W.Run(new W.RunProperties(new W.Bold(), new W.Italic()), new W.Text("  [a_b]*<>|  ")),
+                new W.Run(new W.RunProperties(new W.Bold()), new W.Text(" ")),
+                new W.Run(new W.RunProperties(new W.RunStyle { Val = "VerbatimChar" }), new W.Text("a_b")))));
+        }
+
+        stream.Position = 0;
+        Assert.Equal(@"前缀\\\`  ***\[a\_b\]\*\<\>\|***   `a_b`" + "\n", DocxToMarkdownConverter.ConvertToMarkdown(stream));
     }
 }
 
@@ -286,6 +316,7 @@ public sealed class MsPowerPointExtractorTests
         Assert.Contains("- First bullet", result);
         Assert.Contains("- Second bullet", result);
         Assert.Contains("Third line", result);
+        Assert.Contains(@"Third line **\[a\_b\]** end", result);
     }
 
     [Fact]
@@ -342,7 +373,7 @@ public sealed class MsPowerPointExtractorTests
             "<p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>" +
             "<a:p><a:pPr marL=\"285750\" indent=\"285750\"><a:buChar char=\"\u2022\"/></a:pPr><a:r><a:t>First bullet</a:t></a:r></a:p>" +
             "<a:p><a:pPr marL=\"285750\" indent=\"285750\"><a:buChar char=\"\u2022\"/></a:pPr><a:r><a:t>Second bullet</a:t></a:r></a:p>" +
-            "<a:p><a:r><a:t>Third line</a:t></a:r></a:p>" +
+            "<a:p><a:r><a:t>Third line</a:t></a:r><a:r><a:rPr b=\"1\"/><a:t> [a_b] </a:t></a:r><a:r><a:t>end</a:t></a:r></a:p>" +
             "</p:txBody></p:sp>" +
             (includeImage
                 ? "<p:pic><p:nvPicPr><p:cNvPr id=\"4\" name=\"Picture 1\"/><p:cNvPicPr/></p:nvPicPr>" +

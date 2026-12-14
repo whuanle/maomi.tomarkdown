@@ -67,6 +67,18 @@ public sealed class ModelChunkerTests
     }
 
     [Fact]
+    public async Task SplitWithChatClientAsync_TracksSkippedWhitespaceAndRepeatedText()
+    {
+        const string text = "  甲\r\n\n  甲\n乙\n  丙";
+        var client = new FakeChatClient($"甲{Separator}甲\n乙{Separator}丙");
+
+        var chunks = await ModelChunker.SplitWithChatClientAsync(client, text);
+
+        Assert.Equal(new[] { (1, 3), (3, 3), (5, 3) }, chunks.Select(c => (c.StartLine, c.StartColumn)));
+        Assert.Equal(new[] { (1, 3), (4, 1), (5, 3) }, chunks.Select(c => (c.EndLine, c.EndColumn)));
+    }
+
+    [Fact]
     public async Task SplitWithChatClientAsync_NoSeparator_FallsBackToTextSplit()
     {
         var longText = string.Join(" ", Enumerable.Repeat("word", 300));

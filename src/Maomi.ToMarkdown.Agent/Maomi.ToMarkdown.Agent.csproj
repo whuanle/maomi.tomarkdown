@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
+		<TargetFrameworks>net8.0;net9.0;net10.0;net11.0</TargetFrameworks>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>
 		<LangVersion>12.0</LangVersion>
@@ -38,9 +38,11 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Agents.AI.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.AI.Abstractions" />
+    <PackageReference Include="System.Text.Json" Condition="'$(TargetFramework)' == 'net8.0' Or '$(TargetFramework)' == 'net9.0'" />
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Maomi.ToMarkdown\TextSplit\LinePositionTracker.cs" Link="TextSplit\LinePositionTracker.cs" />
     <ProjectReference Include="..\Maomi.ToMarkdown\Maomi.ToMarkdown.csproj" />
   </ItemGroup>
 

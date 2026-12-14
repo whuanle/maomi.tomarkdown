@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
+using static Maomi.ToMarkdown.TextSplit.TextSplittingExtensions;
 
 namespace Maomi.ToMarkdown.TextSplit;
 
@@ -25,325 +25,129 @@ internal static class MarkdownSplitter
             return Array.Empty<TextChunk>();
         }
 
-        if (chunkSize <= 0)
+        Validate(chunkSize, chunkOverlap);
+
+        var chunks = new List<TextChunk>();
+        int chunkStart = 0;
+        int currentSize = 0;
+        int blockStart = 0;
+        ReadOnlySpan<char> fence = default;
+
+        // 只扫描行首和围栏，保留原文中的换行符和偏移量。
+        for (int start = 0; start < text.Length;)
         {
-            throw new ArgumentException("Chunk size must be positive.", nameof(chunkSize));
-        }
-
-        if (chunkOverlap < 0)
-        {
-            throw new ArgumentException("Chunk overlap cannot be negative.", nameof(chunkOverlap));
-        }
-
-        var atoms = BuildAtoms(text);
-        var baseChunks = PackAtoms(text, atoms, chunkSize, sizeCounter);
-        TextSplittingExtensions.FinalizeInternal(text, baseChunks, chunkOverlap, overlapUnit);
-        return baseChunks;
-    }
-
-    private struct Atom
-    {
-        public string Text;
-        public int Start;
-        public int End;
-        public bool Atomic;
-    }
-
-    // ------------------------------------------------
-    //  构建原子（普通文本段 / 围栏代码块）
-    // ------------------------------------------------
-
-    private static List<Atom> BuildAtoms(string text)
-    {
-        var atoms = new List<Atom>();
-        var lines = EnumerateLines(text);
-
-        var normal = new StringBuilder();
-        int normalStart = -1;
-
-        var code = new StringBuilder();
-        int codeStart = -1;
-        string? fenceMarker = null;
-        bool inFence = false;
-
-        foreach (var line in lines)
-        {
-            if (inFence)
+            int end = GetLineEnd(text, start);
+            var line = text.AsSpan(start, end - start).TrimStart(' ');
+            if (fence.IsEmpty)
             {
-                code.Append(text, line.Start, line.Length);
-                if (IsFence(line.Text, line.Length, fenceMarker!))
+                fence = OpeningFence(line);
+                if (!fence.IsEmpty)
                 {
-                    atoms.Add(new Atom { Text = code.ToString(), Start = codeStart, End = line.Start + line.Length, Atomic = true });
-                    inFence = false;
-                    fenceMarker = null;
-                    code.Clear();
+                    PackBlock(blockStart, start, isCode: false);
+                    blockStart = start;
                 }
-
-                continue;
+            }
+            else if (line.StartsWith(fence) && line[fence.Length..].IsWhiteSpace())
+            {
+                PackBlock(blockStart, end, isCode: true);
+                blockStart = end;
+                fence = default;
             }
 
-            if (TryGetFenceMarker(line.Text, line.Length, out var marker))
+            start = end;
+        }
+
+        // 未闭合的围栏一直延续到文末。
+        PackBlock(blockStart, text.Length, isCode: !fence.IsEmpty);
+        Flush(text.Length);
+        FinalizeChunks(text, chunks, chunkOverlap, overlapUnit);
+        return chunks;
+
+        void Flush(int end)
+        {
+            if (chunkStart < end)
             {
-                FlushNormal(atoms, ref normal, ref normalStart);
-                fenceMarker = marker;
-                inFence = true;
-                code.Clear();
-                code.Append(text, line.Start, line.Length);
-                codeStart = line.Start;
-                continue;
-            }
-
-            if (normalStart < 0)
-            {
-                normalStart = line.Start;
-            }
-
-            normal.Append(text, line.Start, line.Length);
-        }
-
-        if (inFence)
-        {
-            atoms.Add(new Atom { Text = code.ToString(), Start = codeStart, End = text.Length, Atomic = true });
-        }
-        else
-        {
-            FlushNormal(atoms, ref normal, ref normalStart);
-        }
-
-        return atoms;
-    }
-
-    private static void FlushNormal(List<Atom> atoms, ref StringBuilder normal, ref int normalStart)
-    {
-        if (normalStart >= 0 && normal.Length > 0)
-        {
-            atoms.Add(new Atom { Text = normal.ToString(), Start = normalStart, End = normalStart + normal.Length, Atomic = false });
-        }
-
-        normal.Clear();
-        normalStart = -1;
-    }
-
-    private static bool TryGetFenceMarker(string lineText, int length, out string? marker)
-    {
-        marker = null;
-        var trimmed = lineText.TrimEnd('\r', '\n');
-        var content = trimmed.TrimStart(' ');
-        if (content.Length == 0)
-        {
-            return false;
-        }
-
-        char c = content[0];
-        if (c != '`' && c != '~')
-        {
-            return false;
-        }
-
-        int i = 0;
-        while (i < content.Length && content[i] == c)
-        {
-            i++;
-        }
-
-        if (i < 3)
-        {
-            return false;
-        }
-
-        marker = new string(c, i);
-        return true;
-    }
-
-    private static bool IsFence(string lineText, int length, string marker)
-    {
-        var trimmed = lineText.TrimEnd('\r', '\n');
-        var content = trimmed.TrimStart(' ');
-        if (content.Length < marker.Length)
-        {
-            return false;
-        }
-
-        for (int i = 0; i < marker.Length; i++)
-        {
-            if (content[i] != marker[i])
-            {
-                return false;
+                chunks.Add(MakeChunk(text, chunkStart, end, string.Empty));
+                chunkStart = end;
+                currentSize = 0;
             }
         }
 
-        for (int i = marker.Length; i < content.Length; i++)
+        void PackBlock(int start, int end, bool isCode)
         {
-            if (!char.IsWhiteSpace(content[i]))
+            if (start == end)
             {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    private static List<(int Start, int Length, string Text)> EnumerateLines(string text)
-    {
-        var lines = new List<(int, int, string)>();
-        int start = 0;
-        int n = text.Length;
-
-        for (int i = 0; i < n; i++)
-        {
-            if (text[i] == '\n')
-            {
-                int len = i - start + 1;
-                lines.Add((start, len, text.Substring(start, len)));
-                start = i + 1;
-            }
-            else if (text[i] == '\r' && i + 1 < n && text[i + 1] == '\n')
-            {
-                int len = i - start + 2;
-                lines.Add((start, len, text.Substring(start, len)));
-                start = i + 2;
-                i++;
-            }
-        }
-
-        if (start < n)
-        {
-            int len = n - start;
-            lines.Add((start, len, text.Substring(start, len)));
-        }
-
-        return lines;
-    }
-
-    // ------------------------------------------------
-    //  贪婪打包成基础分块
-    // ------------------------------------------------
-
-    private static List<TextChunk> PackAtoms(string text, List<Atom> atoms, int chunkSize, ITextSizeCounter sizeCounter)
-    {
-        var result = new List<TextChunk>();
-        var curAtoms = new List<Atom>();
-        int curSize = 0;
-        int curStart = -1;
-        int curEnd = -1;
-
-        foreach (var atom in atoms)
-        {
-            int atomSize = sizeCounter.Count(atom.Text);
-
-            if (atomSize <= chunkSize)
-            {
-                if (curAtoms.Count > 0 && curSize + atomSize > chunkSize)
-                {
-                    FlushPack(result, curAtoms, curStart, curEnd);
-                    curAtoms.Clear();
-                    curSize = 0;
-                }
-
-                if (curAtoms.Count == 0)
-                {
-                    curStart = atom.Start;
-                }
-
-                curAtoms.Add(atom);
-                curSize += atomSize;
-                curEnd = atom.End;
-                continue;
+                return;
             }
 
-            // 单个原子超过 chunkSize
-            if (curAtoms.Count > 0)
+            int size = CountRange(text, start, end, sizeCounter);
+            if (size > chunkSize - currentSize)
             {
-                FlushPack(result, curAtoms, curStart, curEnd);
-                curAtoms.Clear();
-                curSize = 0;
+                Flush(start);
             }
 
-            if (atom.Atomic)
+            if (size <= chunkSize)
             {
-                OverageCodeChunks(result, atom, chunkSize, sizeCounter);
+                currentSize += size;
+                return;
+            }
+
+            if (isCode)
+            {
+                SplitCodeLines(text, start, end, chunkSize, sizeCounter, chunks);
             }
             else
             {
-                result.AddRange(TextSplittingExtensions.SplitRecursivelyInternal(atom.Text, chunkSize, MarkdownSeparators, 0, atom.Start, sizeCounter));
+                SplitOversized(text, start, end, chunkSize, MarkdownSeparators, 0, sizeCounter, chunks);
             }
-        }
 
-        if (curAtoms.Count > 0)
-        {
-            FlushPack(result, curAtoms, curStart, curEnd);
+            chunkStart = end;
         }
-
-        return result;
     }
 
-    private static void FlushPack(List<TextChunk> result, List<Atom> curAtoms, int curStart, int curEnd)
+    private static ReadOnlySpan<char> OpeningFence(ReadOnlySpan<char> line)
     {
-        var sb = new StringBuilder();
-        foreach (var a in curAtoms)
+        if (line.Length < 3 || line[0] is not ('~' or '`'))
         {
-            sb.Append(a.Text);
+            return default;
         }
 
-        result.Add(new TextChunk
+        int length = 1;
+        while (length < line.Length && line[length] == line[0])
         {
-            Text = sb.ToString(),
-            ChunkText = sb.ToString(),
-            StartPosition = curStart + 1,
-            EndPosition = curEnd,
-            SeparatorUsed = string.Empty,
-        });
+            length++;
+        }
+
+        return length >= 3 ? line[..length] : default;
     }
 
-    private static void OverageCodeChunks(List<TextChunk> result, Atom atom, int chunkSize, ITextSizeCounter sizeCounter)
+    private static int GetLineEnd(string text, int start)
     {
-        var sb = new StringBuilder();
-        int bufSize = 0;
-        int bufStart = -1;
-        int bufLen = 0;
-        var lines = EnumerateLines(atom.Text);
+        int newline = text.IndexOf('\n', start);
+        return newline < 0 ? text.Length : newline + 1;
+    }
 
-        foreach (var line in lines)
+    // 超出预算的代码块按整行打包，单行超长时也不从中间切断。
+    private static void SplitCodeLines(string text, int start, int end, int chunkSize,
+        ITextSizeCounter sizeCounter, List<TextChunk> chunks)
+    {
+        int chunkStart = start;
+        int currentSize = 0;
+        while (start < end)
         {
-            int lineSize = sizeCounter.Count(line.Text);
-
-            if (bufLen > 0 && bufSize + lineSize > chunkSize)
+            int lineEnd = GetLineEnd(text, start);
+            int size = CountRange(text, start, lineEnd, sizeCounter);
+            if (start > chunkStart && size > chunkSize - currentSize)
             {
-                result.Add(new TextChunk
-                {
-                    Text = sb.ToString(),
-                    ChunkText = sb.ToString(),
-                    StartPosition = atom.Start + bufStart + 1,
-                    EndPosition = atom.Start + bufStart + bufLen,
-                    SeparatorUsed = string.Empty,
-                });
-
-                sb.Clear();
-                bufStart = line.Start;
-                bufSize = 0;
-                bufLen = 0;
+                chunks.Add(MakeChunk(text, chunkStart, start, string.Empty));
+                chunkStart = start;
+                currentSize = 0;
             }
 
-            if (bufStart < 0)
-            {
-                bufStart = line.Start;
-            }
-
-            sb.Append(line.Text);
-            bufSize += lineSize;
-            bufLen += line.Length;
+            currentSize += size;
+            start = lineEnd;
         }
 
-        if (bufLen > 0)
-        {
-            result.Add(new TextChunk
-            {
-                Text = sb.ToString(),
-                ChunkText = sb.ToString(),
-                StartPosition = atom.Start + bufStart + 1,
-                EndPosition = atom.Start + bufStart + bufLen,
-                SeparatorUsed = string.Empty,
-            });
-        }
+        chunks.Add(MakeChunk(text, chunkStart, end, string.Empty));
     }
 }

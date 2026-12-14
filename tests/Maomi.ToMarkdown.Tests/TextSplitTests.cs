@@ -152,6 +152,16 @@ public sealed class TextSplitTests
     // ---------------- 段落分片 ----------------
 
     [Fact]
+    public void SplitFixedSize_SentenceOverlap_SkipsClosingQuotesAndWhitespace()
+    {
+        const string first = "一。\n“二！”\t三。四？\r\n";
+        var chunks = (first + "五。").SplitFixedSize(first.Length, 2, OverlapUnit.Sentence);
+
+        Assert.Equal("三。四？\r\n", chunks[1].OverlapText);
+        Assert.Equal("三。四？\r\n五。", chunks[1].Text);
+    }
+
+    [Fact]
     public void SplitByParagraph_BreaksAtBlankLine()
     {
         var source = "Alpha beta gamma\n\nDelta epsilon\n\nZeta zeta";
@@ -205,7 +215,7 @@ let y = 2;
 ```
 
 ww xx yy zz abcdefgh ijklmnop
-".TrimStart();
+".TrimStart().ReplaceLineEndings("\n");
 
         var chunks = source.SplitByMarkdown(30);
 
@@ -236,6 +246,40 @@ ww xx yy zz abcdefgh ijklmnop
     }
 
     // ---------------- 元数据 ----------------
+
+    [Fact]
+    public void SplitFixedSize_TracksColumnsAcrossSplitCrLfAndEmptyLines()
+    {
+        var chunks = "x\r\n\n甲\nZ".SplitFixedSize(2, 1);
+
+        Assert.Equal(new[] { "x\r", "\n\n", "甲\n", "Z" }, chunks.Select(c => c.ChunkText));
+        Assert.Equal(new[] { (1, 1), (1, 3), (3, 1), (4, 1) }, chunks.Select(c => (c.StartLine, c.StartColumn)));
+        Assert.Equal(new[] { (1, 2), (2, 1), (3, 2), (4, 1) }, chunks.Select(c => (c.EndLine, c.EndColumn)));
+        Assert.Equal(new[] { "", "\r", "\n", "\n" }, chunks.Select(c => c.OverlapText));
+    }
+
+    [Fact]
+    public void SplitRecursive_PreservesPositionsAndSeparatorsAcrossNestedFallback()
+    {
+        const string text = "a||b||1234567||z";
+        var chunks = text.SplitRecursive(6, separators: new[] { "missing", "||", "3" });
+
+        Assert.Equal(new[] { "a||b||", "123", "4567||", "z" }, chunks.Select(c => c.ChunkText));
+        Assert.Equal(new[] { "||", "3", "3", "||" }, chunks.Select(c => c.SeparatorUsed));
+        Assert.All(chunks, c => Assert.Equal(text[(c.StartPosition - 1)..c.EndPosition], c.ChunkText));
+    }
+
+    [Fact]
+    public void SplitByMarkdown_KeepsIndentedTildeFencesAndLongLinesIntact()
+    {
+        const string text = "intro\r\n  ~~~~cs\r\n~~~\nline longer than budget\r\n  ~~~~  \r\nafter";
+        var chunks = text.SplitByMarkdown(10);
+
+        Assert.Equal(new[] { "intro\r\n", "  ~~~~cs\r\n", "~~~\n", "line longer than budget\r\n", "  ~~~~  \r\n", "after" },
+            chunks.Select(c => c.ChunkText));
+        Assert.Equal(Enumerable.Range(1, 6), chunks.Select(c => c.StartLine));
+        Assert.All(chunks, c => Assert.Equal(text[(c.StartPosition - 1)..c.EndPosition], c.ChunkText));
+    }
 
     [Fact]
     public void Chunks_ReportOneBasedLineAndColumn()

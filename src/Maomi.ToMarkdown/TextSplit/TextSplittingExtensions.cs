@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
+using System.Buffers;
 using System.Text.RegularExpressions;
 
 namespace Maomi.ToMarkdown.TextSplit;
@@ -127,12 +127,21 @@ public static class TextSplittingExtensions
 
         Validate(chunkSize, chunkOverlap);
 
-        var chunks = SplitRecursively(text, chunkSize, separators, 0, 0, sizeCounter);
+        var chunks = new List<TextChunk>();
+        if (sizeCounter.Count(text) <= chunkSize)
+        {
+            chunks.Add(MakeChunk(text, 0, text.Length, separators.Length == 0 ? string.Empty : separators[0]));
+        }
+        else
+        {
+            SplitOversized(text, 0, text.Length, chunkSize, separators, 0, sizeCounter, chunks);
+        }
+
         FinalizeChunks(text, chunks, chunkOverlap, overlapUnit);
         return chunks;
     }
 
-    private static void Validate(int chunkSize, int chunkOverlap)
+    internal static void Validate(int chunkSize, int chunkOverlap)
     {
         if (chunkSize <= 0)
         {
@@ -145,221 +154,124 @@ public static class TextSplittingExtensions
         }
     }
 
-    private static List<TextChunk> SplitRecursively(string text, int chunkSize, string[] separators, int separatorIndex, int startPos, ITextSizeCounter sizeCounter)
+    // 所有区间均为原文中的 [start, end)，只在生成结果或调用自定义计数器时创建子串。
+    internal static int CountRange(string text, int start, int end, ITextSizeCounter sizeCounter)
+        => sizeCounter is CharacterSizeCounter ? end - start : sizeCounter.Count(text[start..end]);
+
+    internal static void SplitOversized(string text, int start, int end, int chunkSize, string[] separators,
+        int separatorIndex, ITextSizeCounter sizeCounter, List<TextChunk> chunks)
     {
-        var chunks = new List<TextChunk>();
-        int length = text.Length;
-
-        // 整体能装下一个块
-        if (sizeCounter.Count(text) <= chunkSize)
+        for (; separatorIndex < separators.Length; separatorIndex++)
         {
-            if (length > 0)
+            var separator = separators[separatorIndex];
+            if (separator.Length == 0)
             {
-                chunks.Add(MakeChunk(text, length, startPos, GetSeparator(separators, separatorIndex)));
+                break;
             }
 
-            return chunks;
-        }
-
-        // 分隔符耗尽，按大小预算兜底
-        if (separatorIndex >= separators.Length)
-        {
-            AddBudgetChunks(text, chunkSize, startPos, chunks, sizeCounter);
-            return chunks;
-        }
-
-        var separator = separators[separatorIndex];
-
-        // 空分隔符：按大小预算均匀切
-        if (separator.Length == 0)
-        {
-            AddBudgetChunks(text, chunkSize, startPos, chunks, sizeCounter);
-            return chunks;
-        }
-
-        // 当前分隔符不存在，用下一级分隔符递归
-        if (!text.Contains(separator, StringComparison.Ordinal))
-        {
-            chunks.AddRange(SplitRecursively(text, chunkSize, separators, separatorIndex + 1, startPos, sizeCounter));
-            return chunks;
-        }
-
-        // 按本分隔符切分，并让分隔符附着在前一段末尾，保证不丢失任何字符。
-        var pieces = SplitKeepingSeparator(text, separator);
-        var builder = new StringBuilder();
-        int curStart = -1;
-        int currentSize = 0;
-
-        void Flush()
-        {
-            if (builder.Length == 0)
+            int match = text.IndexOf(separator, start, end - start, StringComparison.Ordinal);
+            if (match < 0)
             {
-                return;
+                continue;
             }
 
-            chunks.Add(MakeChunk(builder.ToString(), builder.Length, curStart, separator));
-            builder.Clear();
-            curStart = -1;
-            currentSize = 0;
-        }
-
-        foreach (var piece in pieces)
-        {
-            int pieceSize = sizeCounter.Count(piece.Text);
-
-            if (pieceSize <= chunkSize)
+            // 分隔符留在前一段的末尾。能合并的相邻段只记录起点和累计大小。
+            int chunkStart = start;
+            int currentSize = 0;
+            while (start < end)
             {
-                if (builder.Length > 0 && currentSize + pieceSize > chunkSize)
+                int pieceEnd = match < 0 ? end : match + separator.Length;
+                int pieceSize = CountRange(text, start, pieceEnd, sizeCounter);
+                if (chunkStart < start && pieceSize > chunkSize - currentSize)
                 {
-                    Flush();
+                    chunks.Add(MakeChunk(text, chunkStart, start, separator));
+                    chunkStart = start;
+                    currentSize = 0;
                 }
 
-                if (builder.Length == 0)
+                if (pieceSize > chunkSize)
                 {
-                    curStart = startPos + piece.Start;
-                }
-
-                builder.Append(piece.Text);
-                currentSize += pieceSize;
-            }
-            else
-            {
-                Flush();
-                chunks.AddRange(SplitRecursively(piece.Text, chunkSize, separators, separatorIndex + 1, startPos + piece.Start, sizeCounter));
-            }
-        }
-
-        Flush();
-
-        return chunks;
-    }
-
-    private static List<(string Text, int Start, int End)> SplitKeepingSeparator(string text, string separator)
-    {
-        var result = new List<(string, int, int)>();
-        int last = 0;
-        int idx = text.IndexOf(separator, StringComparison.Ordinal);
-
-        while (idx != -1)
-        {
-            int end = idx + separator.Length;
-            result.Add((text.Substring(last, end - last), last, end));
-            last = end;
-            idx = text.IndexOf(separator, last, StringComparison.Ordinal);
-        }
-
-        if (last < text.Length)
-        {
-            result.Add((text.Substring(last), last, text.Length));
-        }
-
-        return result;
-    }
-
-    private static void AddBudgetChunks(string text, int chunkSize, int startPos, List<TextChunk> chunks, ITextSizeCounter sizeCounter)
-    {
-        int n = text.Length;
-        int i = 0;
-
-        while (i < n)
-        {
-            // 二分找到使 counter(text[i..best]) <= chunkSize 的最大边界
-            int lo = i + 1;
-            int hi = n;
-            int best = i + 1;
-
-            while (lo <= hi)
-            {
-                int mid = (lo + hi) / 2;
-                if (sizeCounter.Count(text.Substring(i, mid - i)) <= chunkSize)
-                {
-                    best = mid;
-                    lo = mid + 1;
+                    SplitOversized(text, start, pieceEnd, chunkSize, separators, separatorIndex + 1, sizeCounter, chunks);
+                    chunkStart = pieceEnd;
                 }
                 else
                 {
-                    hi = mid - 1;
+                    currentSize += pieceSize;
                 }
+
+                start = pieceEnd;
+                match = text.IndexOf(separator, start, end - start, StringComparison.Ordinal);
             }
 
-            var chunkText = text.Substring(i, best - i);
-            chunks.Add(MakeChunk(chunkText, best - i, startPos + i, string.Empty));
-            i = best;
+            if (chunkStart < end)
+            {
+                chunks.Add(MakeChunk(text, chunkStart, end, separator));
+            }
+
+            return;
+        }
+
+        while (start < end)
+        {
+            int next = sizeCounter is CharacterSizeCounter
+                ? start + Math.Min(chunkSize, end - start)
+                : FindBudgetEnd(text, start, end, chunkSize, sizeCounter);
+            chunks.Add(MakeChunk(text, start, next, string.Empty));
+            start = next;
         }
     }
 
-    private static TextChunk MakeChunk(string chunkText, int length, int startPos, string separator)
+    private static int FindBudgetEnd(string text, int start, int end, int chunkSize, ITextSizeCounter sizeCounter)
     {
+        // 自定义计数器按预算二分查找，单个字符超出预算时也要向前推进。
+        int lo = start + 1;
+        int hi = end;
+        int best = lo;
+        while (lo <= hi)
+        {
+            int mid = lo + (hi - lo) / 2;
+            if (sizeCounter.Count(text[start..mid]) <= chunkSize)
+            {
+                best = mid;
+                lo = mid + 1;
+            }
+            else
+            {
+                hi = mid - 1;
+            }
+        }
+
+        return best;
+    }
+
+    internal static TextChunk MakeChunk(string text, int start, int end, string separator)
+    {
+        var content = text[start..end];
         return new TextChunk
         {
-            Text = chunkText,
-            ChunkText = chunkText,
-            OverlapText = string.Empty,
-            StartPosition = startPos + 1,
-            EndPosition = startPos + length,
+            Text = content,
+            ChunkText = content,
+            StartPosition = start + 1,
+            EndPosition = end,
             SeparatorUsed = separator,
-            ChunkIndex = 0,
         };
     }
 
-    private static string GetSeparator(string[] separators, int separatorIndex)
+    internal static void FinalizeChunks(string text, List<TextChunk> chunks, int chunkOverlap, OverlapUnit overlapUnit)
     {
-        return separatorIndex < separators.Length ? separators[separatorIndex] : string.Empty;
-    }
-
-    // ------------------------------------------------
-    //  元数据 + 重叠
-    // ------------------------------------------------
-
-    private static void FinalizeChunks(string text, List<TextChunk> chunks, int chunkOverlap, OverlapUnit overlapUnit)
-    {
+        var positions = new LinePositionTracker(text);
         for (int i = 0; i < chunks.Count; i++)
         {
             var chunk = chunks[i];
             chunk.ChunkIndex = i + 1;
-            (chunk.StartLine, chunk.StartColumn) = GetLineColumn(text, chunk.StartPosition - 1);
-            (chunk.EndLine, chunk.EndColumn) = GetLineColumn(text, chunk.EndPosition - 1);
-        }
+            (chunk.StartLine, chunk.StartColumn) = positions.At(chunk.StartPosition - 1);
+            (chunk.EndLine, chunk.EndColumn) = positions.At(chunk.EndPosition - 1);
 
-        if (chunkOverlap > 0 && chunks.Count > 1)
-        {
-            ApplyOverlap(chunks, chunkOverlap, overlapUnit);
-        }
-    }
-
-    private static void ApplyOverlap(List<TextChunk> chunks, int chunkOverlap, OverlapUnit overlapUnit)
-    {
-        var first = chunks[0];
-        var result = new List<TextChunk> { first };
-
-        for (int i = 1; i < chunks.Count; i++)
-        {
-            var prev = chunks[i - 1];
-            var current = chunks[i];
-            var overlap = GetOverlap(prev.ChunkText, chunkOverlap, overlapUnit);
-
-            var newChunk = new TextChunk
+            if (i > 0 && chunkOverlap > 0)
             {
-                Text = overlap + current.ChunkText,
-                OverlapText = overlap,
-                ChunkText = current.ChunkText,
-                StartPosition = current.StartPosition,
-                EndPosition = current.EndPosition,
-                SeparatorUsed = current.SeparatorUsed,
-                ChunkIndex = current.ChunkIndex,
-                StartLine = current.StartLine,
-                StartColumn = current.StartColumn,
-                EndLine = current.EndLine,
-                EndColumn = current.EndColumn,
-            };
-
-            result.Add(newChunk);
-        }
-
-        // 就地更新前 N-1 块没有变的 Text 部分；此处直接替换列表内容
-        for (int i = 0; i < result.Count; i++)
-        {
-            chunks[i] = result[i];
+                chunk.OverlapText = GetOverlap(chunks[i - 1].ChunkText, chunkOverlap, overlapUnit);
+                chunk.Text = chunk.OverlapText + chunk.ChunkText;
+            }
         }
     }
 
@@ -384,29 +296,53 @@ public static class TextSplittingExtensions
     private static string GetWordSafeOverlap(string text, int maxLength)
     {
         var start = Math.Max(0, text.Length - maxLength);
-        var candidate = text.Substring(start);
+        var candidate = text.AsSpan(start);
 
         int wordStart = candidate.IndexOfAny(WordBoundaries);
         if (wordStart >= 0 && wordStart < candidate.Length - 1)
         {
-            return candidate.Substring(wordStart + 1);
+            start += wordStart + 1;
         }
 
-        return candidate;
+        return text[start..];
     }
 
-    private static char[] WordBoundaries { get; } =
-    {
+    private static readonly SearchValues<char> WordBoundaries = SearchValues.Create(
+    [
         ' ', '\n', '\r', '\t', '\f',
         '.', ',', ';', ':', '!', '?',
         '(', ')', '[', ']', '{', '}',
         '"', '\'', '。', '，', '；', '：', '！', '？',
-    };
+    ]);
 
     private static string GetSentenceOverlap(string source, int sentenceCount)
     {
-        var starts = EnumerateUnitStarts(source, SentenceBoundary, QuoteChars);
-        return TakeTailUnsafe(source, starts, sentenceCount);
+        // 从末尾找到需要的句子起点，跳过句末的引号和空白。
+        for (int i = source.Length - 1; i >= 0; i--)
+        {
+            if (source[i] is not ('。' or '！' or '？' or '；' or '．' or '.' or '!' or '?' or ';'))
+            {
+                continue;
+            }
+
+            int start = i + 1;
+            while (start < source.Length && source[start] is '"' or '\'' or '”' or '’' or ')')
+            {
+                start++;
+            }
+
+            while (start < source.Length && source[start] is ' ' or '\t' or '\n' or '\r')
+            {
+                start++;
+            }
+
+            if (start < source.Length && --sentenceCount == 0)
+            {
+                return source[start..];
+            }
+        }
+
+        return source;
     }
 
     private static string GetParagraphOverlap(string source, int paragraphCount)
@@ -427,84 +363,5 @@ public static class TextSplittingExtensions
         return string.Join("\n\n", paragraphs, paragraphs.Length - take, take);
     }
 
-    private static string TakeTailUnsafe(string source, List<int> unitStarts, int count)
-    {
-        var take = Math.Min(count, unitStarts.Count);
-        if (take <= 0)
-        {
-            return string.Empty;
-        }
-
-        var start = unitStarts[unitStarts.Count - take];
-        return start > 0 ? source.Substring(start) : source;
-    }
-
-    private static List<int> EnumerateUnitStarts(string source, Func<char, bool> isBoundary, char[] quoteChars)
-    {
-        var starts = new List<int> { 0 };
-        int n = source.Length;
-
-        for (int i = 0; i < n; i++)
-        {
-            if (!isBoundary(source[i]))
-            {
-                continue;
-            }
-
-            int j = i + 1;
-            while (j < n && Array.IndexOf(quoteChars, source[j]) >= 0)
-            {
-                j++;
-            }
-
-            // 跳过分隔符后的空白
-            while (j < n && (source[j] == ' ' || source[j] == '\t' || source[j] == '\n' || source[j] == '\r'))
-            {
-                j++;
-            }
-
-            if (j < n && j > 0)
-            {
-                starts.Add(j);
-            }
-        }
-
-        return starts;
-    }
-
-    private static bool SentenceBoundary(char c)
-        => c is '。' or '！' or '？' or '；' or '．' or '.' or '!' or '?' or ';';
-
-    private static char[] QuoteChars { get; } = { '"', '\'', '”', '’', ')' };
-
     private static Regex BlankLineRegex { get; } = new(@"\r?\n[ \t]*\r?\n", RegexOptions.Compiled);
-
-    private static (int line, int column) GetLineColumn(string text, int position)
-    {
-        if (position < 0 || position > text.Length)
-        {
-            return (1, 1);
-        }
-
-        int line = 1;
-        int lastNewline = -1;
-
-        for (int i = 0; i < position; i++)
-        {
-            if (text[i] == '\n')
-            {
-                line++;
-                lastNewline = i;
-            }
-        }
-
-        return (line, position - lastNewline);
-    }
-
-    // 供 MarkdownSplitter 内部复用的基础切分引擎
-    internal static List<TextChunk> SplitRecursivelyInternal(string text, int chunkSize, string[] separators, int separatorIndex, int startPos, ITextSizeCounter sizeCounter)
-        => SplitRecursively(text, chunkSize, separators, separatorIndex, startPos, sizeCounter);
-
-    internal static void FinalizeInternal(string text, List<TextChunk> chunks, int chunkOverlap, OverlapUnit overlapUnit)
-        => FinalizeChunks(text, chunks, chunkOverlap, overlapUnit);
 }

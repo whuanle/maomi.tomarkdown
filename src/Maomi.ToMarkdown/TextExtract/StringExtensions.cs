@@ -18,55 +18,20 @@ public static class StringExtensions
             return text;
         }
 
-        char[] buffer = new char[text.Length];
-        int bufferPos = 0;
-
-        int i = 0;
         if (trim)
         {
-            while (i < text.Length && char.IsWhiteSpace(text[i]))
-            {
-                i++;
-            }
+            text = text.Trim();
         }
 
-        int lastNonWhitespacePos = -1;
-
-        for (; i < text.Length; i++)
+        if (!text.Contains('\r'))
         {
-            char c = text[i];
-
-            if (c == '\r')
-            {
-                if (i + 1 < text.Length && text[i + 1] == '\n')
-                {
-                    i++;
-                }
-
-                buffer[bufferPos] = '\n';
-            }
-            else
-            {
-                buffer[bufferPos] = c;
-            }
-
-            if (!trim || !char.IsWhiteSpace(buffer[bufferPos]))
-            {
-                lastNonWhitespacePos = bufferPos;
-            }
-
-            bufferPos++;
+            return text;
         }
 
-        int finalLength = (trim && lastNonWhitespacePos >= 0)
-            ? lastNonWhitespacePos + 1
-            : bufferPos;
-
-        if (finalLength < 0)
-        {
-            finalLength = 0;
-        }
-
-        return new string(buffer, 0, finalLength);
+        // 只处理 CRLF 和 CR，保留其他 Unicode 分隔符。
+        return text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
     }
+
+    internal static string EscapeAltText(string text)
+        => text.Replace("[", "\\[", StringComparison.Ordinal).Replace("]", "\\]", StringComparison.Ordinal);
 }

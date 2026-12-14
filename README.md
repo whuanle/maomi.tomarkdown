@@ -30,6 +30,8 @@
 
 ## 安装
 
+主包、`Maomi.ToMarkdown.Token` 和 `Maomi.ToMarkdown.Agent` 均支持 **.NET 8、9、10、11**。文件转换和规则分片可在本地完成，无需配置模型。构建整个解决方案或运行 Agent 示例时，请使用 .NET 11 SDK。
+
 通过 NuGet 安装：
 
 ```bash
@@ -259,7 +261,7 @@ dotnet add package Maomi.ToMarkdown.Agent
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="Maomi.ToMarkdown.Agent" Version="1.0.0-alpha.1" />
+  <PackageReference Include="Maomi.ToMarkdown.Agent" Version="1.0.0-alpha.2" />
 </ItemGroup>
 ```
 
@@ -366,8 +368,11 @@ tests/Maomi.ToMarkdown.Tests/    # xunit 单元测试
 
 ## 运行测试
 
+运行全套测试需要安装 .NET 8、9、10、11 运行时。只测试 .NET 11 时，使用第二条命令即可。
+
 ```bash
 dotnet test Maomi.ToMarkdown.slnx
+dotnet test tests/Maomi.ToMarkdown.Tests -f net11.0
 ```
 
 ## License

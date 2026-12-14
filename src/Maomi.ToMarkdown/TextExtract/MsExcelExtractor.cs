@@ -259,7 +259,7 @@ public sealed class MsExcelExtractor : ITextExtractor
         images.Add(target);
 
         var dirName = Path.GetFileName(outputDir.TrimEnd('\\', '/'));
-        return $"![{EscapeAltText(sourceName ?? baseName)}]({dirName}/{fileName})";
+        return $"![{StringExtensions.EscapeAltText(sourceName ?? baseName)}]({dirName}/{fileName})";
     }
 
     private static string Slugify(string text)
@@ -289,21 +289,5 @@ public sealed class MsExcelExtractor : ITextExtractor
             XLPictureFormat.Webp => "webp",
             _ => "png",
         };
-    }
-
-    private static string EscapeAltText(string text)
-    {
-        var sb = new StringBuilder(text.Length);
-        foreach (var c in text)
-        {
-            sb.Append(c switch
-            {
-                '[' => "\\[",
-                ']' => "\\]",
-                _ => c.ToString(),
-            });
-        }
-
-        return sb.ToString();
     }
 }

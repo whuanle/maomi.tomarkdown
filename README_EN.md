@@ -30,6 +30,8 @@ Unlike typical plain text extractors that dump every character, Maomi.ToMarkdown
 
 ## Installation
 
+The core library, `Maomi.ToMarkdown.Token`, and `Maomi.ToMarkdown.Agent` target **.NET 8, 9, 10, and 11**. File conversion and rule-based splitting run locally without a model. Use the .NET 11 SDK to build the solution or run the Agent sample.
+
 Install from NuGet:
 
 ```bash
@@ -259,7 +261,7 @@ dotnet add package Maomi.ToMarkdown.Agent
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="Maomi.ToMarkdown.Agent" Version="1.0.0-alpha.1" />
+  <PackageReference Include="Maomi.ToMarkdown.Agent" Version="1.0.0-alpha.2" />
 </ItemGroup>
 ```
 
@@ -366,8 +368,11 @@ tests/Maomi.ToMarkdown.Tests/    # xunit unit tests
 
 ## Running tests
 
+The full suite uses the .NET 8, 9, 10, and 11 runtimes. To test only .NET 11, use the second command.
+
 ```bash
 dotnet test Maomi.ToMarkdown.slnx
+dotnet test tests/Maomi.ToMarkdown.Tests -f net11.0
 ```
 
 ## License

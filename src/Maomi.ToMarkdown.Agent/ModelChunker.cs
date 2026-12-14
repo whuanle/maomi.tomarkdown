@@ -130,12 +130,8 @@ public static class ModelChunker
             return originalText.SplitRecursive(FallbackMaxLength);
         }
 
-        var parts = modelText
-            .Split(separator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Where(p => !string.IsNullOrWhiteSpace(p))
-            .ToList();
-
-        if (parts.Count <= 1)
+        var parts = modelText.Split(separator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (parts.Length <= 1)
         {
             return originalText.SplitRecursive(FallbackMaxLength);
         }
@@ -147,6 +143,7 @@ public static class ModelChunker
     private static IReadOnlyList<TextChunk> MapToChunks(IReadOnlyList<string> parts, string originalText, string separator)
     {
         var result = new List<TextChunk>(parts.Count);
+        var positions = new LinePositionTracker(originalText);
         int offset = 0;
 
         for (int i = 0; i < parts.Count; i++)
@@ -159,8 +156,8 @@ public static class ModelChunker
             int startPos = start + 1;
             int endPos = end;
 
-            var (startLine, startColumn) = GetLineColumn(originalText, start);
-            var (endLine, endColumn) = GetLineColumn(originalText, Math.Max(start, endPos - 1));
+            var (startLine, startColumn) = positions.At(start);
+            var (endLine, endColumn) = positions.At(Math.Max(start, endPos - 1));
 
             result.Add(new TextChunk
             {
@@ -181,27 +178,6 @@ public static class ModelChunker
         }
 
         return result;
-    }
-
-    private static (int line, int column) GetLineColumn(string text, int position)
-    {
-        if (position <= 0 || position > text.Length)
-        {
-            return (1, 1);
-        }
-
-        int line = 1;
-        int lastNewline = -1;
-        for (int i = 0; i < position; i++)
-        {
-            if (text[i] == '\n')
-            {
-                line++;
-                lastNewline = i;
-            }
-        }
-
-        return (line, position - lastNewline);
     }
 
     private static string BuildPrompt(string separator) =>

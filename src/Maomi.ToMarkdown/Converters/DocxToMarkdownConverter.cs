@@ -6,6 +6,7 @@ using System.Text;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
+using Maomi.ToMarkdown.TextExtract;
 using A = DocumentFormat.OpenXml.Drawing;
 
 namespace Maomi.ToMarkdown;
@@ -374,8 +375,6 @@ public static class DocxToMarkdownConverter
                 case DocumentFormat.OpenXml.Wordprocessing.NoBreakHyphen:
                     runText.Append('-');
                     break;
-                case Drawing drawing:
-                    break;
             }
         }
 
@@ -418,31 +417,7 @@ public static class DocxToMarkdownConverter
             return;
         }
 
-        var escaped = EscapeText(text);
-        var core = escaped.Trim();
-        if (core.Length == 0)
-        {
-            sb.Append(escaped);
-            return;
-        }
-
-        var wrap = (bold, italic) switch
-        {
-            (true, true) => "***",
-            (true, false) => "**",
-            (false, true) => "*",
-            _ => string.Empty,
-        };
-
-        if (wrap.Length == 0)
-        {
-            sb.Append(escaped);
-            return;
-        }
-
-        // 只包裹有实际内容的文字，前后空白保留在标记之外。
-        var start = escaped.IndexOf(core, StringComparison.Ordinal);
-        sb.Append(escaped[..start]).Append(wrap).Append(core).Append(wrap).Append(escaped[(start + core.Length)..]);
+        sb.AppendMarkdownRun(text, bold, italic);
     }
 
     private static string WrapInlineCode(string text)
@@ -453,29 +428,6 @@ public static class DocxToMarkdownConverter
         }
 
         return "`" + text + "`";
-    }
-
-    private static string EscapeText(string text)
-    {
-        var sb = new StringBuilder(text.Length);
-        foreach (var c in text)
-        {
-            sb.Append(c switch
-            {
-                '\\' => "\\\\",
-                '`' => "\\`",
-                '*' => "\\*",
-                '_' => "\\_",
-                '[' => "\\[",
-                ']' => "\\]",
-                '<' => "\\<",
-                '>' => "\\>",
-                '|' => "\\|",
-                _ => c.ToString(),
-            });
-        }
-
-        return sb.ToString();
     }
 
     private static bool IsCodeRun(RunProperties? rp)

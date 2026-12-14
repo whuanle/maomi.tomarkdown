@@ -141,7 +141,7 @@ public sealed class MsPowerPointExtractor : ITextExtractor
             sb.AppendLineNix(_config.EndOfSlideMarkerTemplate.Replace("{number}", $"{slideNumber}", StringComparison.OrdinalIgnoreCase));
         }
 
-        return sb.ToString().NormalizeNewlines(true).Trim();
+        return sb.ToString().NormalizeNewlines(true);
     }
 
     private void RenderShapeTree(P.ShapeTree? shapeTree, SlidePart slidePart, string? imageOutputDirectory, IList<string>? images, StringBuilder body, Dictionary<int, int> markers)
@@ -284,35 +284,7 @@ public sealed class MsPowerPointExtractor : ITextExtractor
         var italic = rPr?.Italic?.Value == true;
 
         var text = string.Concat(run.Elements<A.Text>().Select(t => t.Text));
-        if (text.Length == 0)
-        {
-            return;
-        }
-
-        var escaped = EscapeText(text);
-        var wrap = (bold, italic) switch
-        {
-            (true, true) => "***",
-            (true, false) => "**",
-            (false, true) => "*",
-            _ => string.Empty,
-        };
-
-        if (wrap.Length == 0)
-        {
-            sb.Append(escaped);
-            return;
-        }
-
-        var core = escaped.Trim();
-        if (core.Length == 0)
-        {
-            sb.Append(escaped);
-            return;
-        }
-
-        var start = escaped.IndexOf(core, StringComparison.Ordinal);
-        sb.Append(escaped[..start]).Append(wrap).Append(core).Append(wrap).Append(escaped[(start + core.Length)..]);
+        sb.AppendMarkdownRun(text, bold, italic);
     }
 
     private static string? GetSlideTitle(SlidePart slidePart)
@@ -390,50 +362,7 @@ public sealed class MsPowerPointExtractor : ITextExtractor
         images.Add(target);
 
         var dirName = Path.GetFileName(outputDir.TrimEnd('\\', '/'));
-        var altText = EscapeAltText(Path.GetFileNameWithoutExtension(name));
+        var altText = StringExtensions.EscapeAltText(Path.GetFileNameWithoutExtension(name));
         return $"![{altText}]({dirName}/{name})";
-    }
-
-    // ---------------------------------------------------------------
-    //  文本转义
-    // ---------------------------------------------------------------
-
-    private static string EscapeText(string text)
-    {
-        var sb = new StringBuilder(text.Length);
-        foreach (var c in text)
-        {
-            sb.Append(c switch
-            {
-                '\\' => "\\\\",
-                '`' => "\\`",
-                '*' => "\\*",
-                '_' => "\\_",
-                '[' => "\\[",
-                ']' => "\\]",
-                '<' => "\\<",
-                '>' => "\\>",
-                '|' => "\\|",
-                _ => c.ToString(),
-            });
-        }
-
-        return sb.ToString();
-    }
-
-    private static string EscapeAltText(string text)
-    {
-        var sb = new StringBuilder(text.Length);
-        foreach (var c in text)
-        {
-            sb.Append(c switch
-            {
-                '[' => "\\[",
-                ']' => "\\]",
-                _ => c.ToString(),
-            });
-        }
-
-        return sb.ToString();
     }
 }
