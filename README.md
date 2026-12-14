@@ -35,14 +35,14 @@
 通过 NuGet 安装：
 
 ```bash
-dotnet add package Maomi.ToMarkdown
+dotnet add package Maomi.ToMarkdown --version 1.0.0-alpha.3
 ```
 
 或在项目文件中添加：
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="Maomi.ToMarkdown" Version="1.0.0-alpha.2" />
+  <PackageReference Include="Maomi.ToMarkdown" Version="1.0.0-alpha.3" />
 </ItemGroup>
 ```
 
@@ -225,7 +225,7 @@ foreach (var chunk in chunks)
 `chunkSize` 的计量单位由 `ITextSizeCounter` 决定，默认使用零依赖的 `CharacterSizeCounter`（按字符数）。若希望按 **token 数** 切分，引入可选的 **Maomi.ToMarkdown.Token** 包即可；它基于 [SharpToken](https://www.nuget.org/packages/SharpToken)（tiktoken 兼容）实现了 `TiktokenSizeCounter`：
 
 ```bash
-dotnet add package Maomi.ToMarkdown.Token
+dotnet add package Maomi.ToMarkdown.Token --version 1.0.0-alpha.3
 ```
 
 ```csharp
@@ -256,12 +256,12 @@ foreach (var chunk in chunks)
 ### 安装
 
 ```bash
-dotnet add package Maomi.ToMarkdown.Agent
+dotnet add package Maomi.ToMarkdown.Agent --version 1.0.0-alpha.3
 ```
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="Maomi.ToMarkdown.Agent" Version="1.0.0-alpha.2" />
+  <PackageReference Include="Maomi.ToMarkdown.Agent" Version="1.0.0-alpha.3" />
 </ItemGroup>
 ```
 

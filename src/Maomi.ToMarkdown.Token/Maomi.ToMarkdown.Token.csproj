@@ -10,7 +10,7 @@
 
 		<!-- NuGet package metadata -->
 		<PackageId>Maomi.ToMarkdown.Token</PackageId>
-		<Version>1.0.0-alpha.2</Version>
+		<Version>1.0.0-alpha.3</Version>
 		<Authors>whuanle</Authors>
 		<Owners>whuanle</Owners>
 		<Description>Token-based size counter for Maomi.ToMarkdown text splitting, powered by SharpToken (tiktoken compatible).</Description>
@@ -22,7 +22,7 @@
 		<RepositoryUrl>https://github.com/whuanle/maomi.tomarkdown</RepositoryUrl>
 		<RepositoryBranch>main</RepositoryBranch>
 		<PackageProjectUrl>https://github.com/whuanle/maomi.tomarkdown</PackageProjectUrl>
-		<PackageReleaseNotes>Adds a token-based ITextSizeCounter for Maomi.ToMarkdown TextSplit.</PackageReleaseNotes>
+		<PackageReleaseNotes>Adds .NET 11 support alongside .NET 8, 9 and 10. Uses the updated Maomi.ToMarkdown text splitter with SharpToken.</PackageReleaseNotes>
 
 		<!-- Symbol (source) package -->
 		<IncludeSymbols>true</IncludeSymbols>

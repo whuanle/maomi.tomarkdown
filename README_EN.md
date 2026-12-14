@@ -35,14 +35,14 @@ The core library, `Maomi.ToMarkdown.Token`, and `Maomi.ToMarkdown.Agent` target 
 Install from NuGet:
 
 ```bash
-dotnet add package Maomi.ToMarkdown
+dotnet add package Maomi.ToMarkdown --version 1.0.0-alpha.3
 ```
 
 Or add to your project file:
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="Maomi.ToMarkdown" Version="1.0.0-alpha.2" />
+  <PackageReference Include="Maomi.ToMarkdown" Version="1.0.0-alpha.3" />
 </ItemGroup>
 ```
 
@@ -225,7 +225,7 @@ foreach (var chunk in chunks)
 The unit of `chunkSize` is determined by `ITextSizeCounter`, defaulting to the dependency-free `CharacterSizeCounter` (by character count). To split by **tokens**, add the optional **Maomi.ToMarkdown.Token** package; it provides `TiktokenSizeCounter` built on [SharpToken](https://www.nuget.org/packages/SharpToken) (tiktoken-compatible):
 
 ```bash
-dotnet add package Maomi.ToMarkdown.Token
+dotnet add package Maomi.ToMarkdown.Token --version 1.0.0-alpha.3
 ```
 
 ```csharp
@@ -256,12 +256,12 @@ foreach (var chunk in chunks)
 ### Installation
 
 ```bash
-dotnet add package Maomi.ToMarkdown.Agent
+dotnet add package Maomi.ToMarkdown.Agent --version 1.0.0-alpha.3
 ```
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="Maomi.ToMarkdown.Agent" Version="1.0.0-alpha.2" />
+  <PackageReference Include="Maomi.ToMarkdown.Agent" Version="1.0.0-alpha.3" />
 </ItemGroup>
 ```
 

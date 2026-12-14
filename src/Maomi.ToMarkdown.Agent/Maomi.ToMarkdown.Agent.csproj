@@ -10,11 +10,11 @@
 
 		<!-- NuGet package metadata -->
 		<PackageId>Maomi.ToMarkdown.Agent</PackageId>
-		<Version>1.0.0-alpha.2</Version>
+		<Version>1.0.0-alpha.3</Version>
 		<Authors>whuanle</Authors>
 		<Owners>whuanle</Owners>
-		<Description>Self-maintained .NET library that converts common files (PDF, Word, Excel, PowerPoint, HTML, Markdown, plain text, JSON) into structured Markdown.</Description>
-		<PackageTags>markdown;pdf;docx;xlsx;pptx;html;converter;extraction;text;dotnet</PackageTags>
+		<Description>Semantic text chunking for Maomi.ToMarkdown using Microsoft.Extensions.AI IChatClient or Microsoft Agent Framework AIAgent, with rule-based fallback.</Description>
+		<PackageTags>markdown;rag;chunking;splitter;agent;llm;dotnet</PackageTags>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 		<PackageIcon>package.png</PackageIcon>
 		<PackageReadmeFile>README.md</PackageReadmeFile>
@@ -23,7 +23,7 @@
 		<RepositoryUrl>https://github.com/whuanle/maomi.tomarkdown</RepositoryUrl>
 		<RepositoryBranch>main</RepositoryBranch>
 		<PackageProjectUrl>https://github.com/whuanle/maomi.tomarkdown</PackageProjectUrl>
-		<PackageReleaseNotes>Initial release. Converts PDF, Word (.docx), Excel (.xlsx), PowerPoint (.pptx), HTML, Markdown, plain text and JSON to Markdown.</PackageReleaseNotes>
+		<PackageReleaseNotes>Adds .NET 11 support alongside .NET 8, 9 and 10. Tracks positions incrementally for model-generated chunks and updates System.Text.Json for .NET 8 and 9.</PackageReleaseNotes>
 
 		<!-- Symbol (source) package -->
 		<IncludeSymbols>true</IncludeSymbols>

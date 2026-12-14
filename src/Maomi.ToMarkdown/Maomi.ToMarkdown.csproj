@@ -10,7 +10,7 @@
 
 		<!-- NuGet package metadata -->
 		<PackageId>Maomi.ToMarkdown</PackageId>
-		<Version>1.0.0-alpha.2</Version>
+		<Version>1.0.0-alpha.3</Version>
 		<Authors>whuanle</Authors>
 		<Owners>whuanle</Owners>
 		<Description>Self-maintained .NET library that converts common files (PDF, Word, Excel, PowerPoint, HTML, Markdown, plain text, JSON) into structured Markdown.</Description>
@@ -23,7 +23,7 @@
 		<RepositoryUrl>https://github.com/whuanle/maomi.tomarkdown</RepositoryUrl>
 		<RepositoryBranch>main</RepositoryBranch>
 		<PackageProjectUrl>https://github.com/whuanle/maomi.tomarkdown</PackageProjectUrl>
-		<PackageReleaseNotes>Initial release. Converts PDF, Word (.docx), Excel (.xlsx), PowerPoint (.pptx), HTML, Markdown, plain text and JSON to Markdown.</PackageReleaseNotes>
+		<PackageReleaseNotes>Adds .NET 11 support alongside .NET 8, 9 and 10. Reduces allocations in text splitting and Word and PowerPoint conversion. Improves line and column tracking for long documents.</PackageReleaseNotes>
 
 		<!-- Symbol (source) package -->
 		<IncludeSymbols>true</IncludeSymbols>
